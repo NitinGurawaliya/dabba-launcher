@@ -8,7 +8,7 @@ description: Install and set up Dabba Launcher (a fast Android TV home screen wi
 The plugin's files are in `${CLAUDE_PLUGIN_ROOT}`:
 - `${CLAUDE_PLUGIN_ROOT}/release/DabbaLauncher.apk`: the prebuilt, signed APK. Use this; don't build unless the user asks.
 - `${CLAUDE_PLUGIN_ROOT}/install.ps1`: Windows installer (`-Ip <tv-ip>`). It does exactly the adb steps below.
-- `${CLAUDE_PLUGIN_ROOT}/README.md`: user-facing docs. Point the user there for details.
+- `${CLAUDE_PLUGIN_ROOT}/README.md` and `${CLAUDE_PLUGIN_ROOT}/docs/install.md`: user-facing docs (the manual install, troubleshooting and debloat notes are in docs/install.md).
 
 Package: `com.dabba.launcher`. Accessibility service: `com.dabba.launcher/com.dabba.launcher.RemoteAccessibilityService`.
 Remote: `http://<tv-ip>:8765`. The page loads without a PIN; every command needs the 6-digit PIN shown on the TV's home screen.
