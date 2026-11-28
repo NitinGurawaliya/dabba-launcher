@@ -17,6 +17,33 @@ phone's browser. It's built for low-RAM boxes (it runs well on a TV with about 4
 - **Memory guard**: closes leftover background apps when free RAM gets low, so the TV stays fast.
 - **Optional debloat**: scripts to switch vendor junk apps off and back on.
 
+## Screenshots
+
+All of these were taken on a real budget Android TV (1280×720 output).
+
+| Aurora Glass | Neon Arcade (with Now Playing) |
+|---|---|
+| ![Aurora Glass theme](docs/screenshots/theme-aurora.jpg) | ![Neon Arcade theme](docs/screenshots/theme-neon.jpg) |
+| **Cinema** | **Paper Dot** |
+| ![Cinema theme](docs/screenshots/theme-cinema.jpg) | ![Paper Dot theme](docs/screenshots/theme-paper.jpg) |
+| **Holo Ring** | **Liquid Glass** |
+| ![Holo Ring theme](docs/screenshots/theme-holo.jpg) | ![Liquid Glass theme](docs/screenshots/theme-glass.jpg) |
+
+**Party mode**: the dancer and visualiser take their colours from the song that's playing.
+
+| Pip | Samba |
+|---|---|
+| ![Party mode with Pip](docs/screenshots/party-pip.jpg) | ![Party mode with the Samba dancer](docs/screenshots/party-samba.jpg) |
+
+Bolt and Kiko, two of the 3D dancers:
+
+![Bolt dancing](docs/screenshots/dancer-bolt-disco.jpg)
+![Kiko waving](docs/screenshots/dancer-kiko3d-wave.jpg)
+
+**Phone remote** (open `http://<tv-ip>:8765` on any phone on the same Wi-Fi):
+
+<img src="docs/screenshots/remote-phone.jpg" alt="Phone remote" width="300">
+
 ## What you need
 
 - An Android TV or Android TV box running Android 7 or newer.
