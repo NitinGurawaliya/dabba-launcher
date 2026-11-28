@@ -41,6 +41,13 @@ public class RemoteAccessibilityService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         instance = this;
+        try { // also listen for focus changes (phone keyboard); set here too, since TVs can cache the old XML config
+            android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+            info.eventTypes |= AccessibilityEvent.TYPE_VIEW_FOCUSED | AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                    | AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+            info.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            setServiceInfo(info);
+        } catch (Exception ignored) { }
         RemoteServer.ensureStarted(this);
         // If we died while asleep, never leave the TV stuck at minimum brightness.
         restoreBrightness();
@@ -80,10 +87,64 @@ public class RemoteAccessibilityService extends AccessibilityService {
     };
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.getPackageName() != null) {
+        int type = event.getEventType();
+        if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.getPackageName() != null) {
             String p = event.getPackageName().toString();
             if (!p.equals("com.android.systemui") && !p.equals(getPackageName() + ".overlay")) foregroundPkg = p;
         }
+        if (type == AccessibilityEvent.TYPE_VIEW_FOCUSED || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                || type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            main.removeCallbacks(kbCheck); // events come in bursts: look once things settle
+            main.postDelayed(kbCheck, 180);
+        }
+    }
+
+    // ------------------------------------------------------------------ text fields -> phone keyboard
+
+    /** True while the TV wants typing: a text field has focus, or the TV's own keyboard is up. */
+    static volatile boolean kbActive;
+    static volatile boolean kbPassword;
+    /** The TV's own on-screen keyboard is showing (it grabs the normal Enter key for itself). */
+    static volatile boolean kbIme;
+    static volatile String kbHint = "", kbText = "";
+    private String kbKey = "";
+    private final Runnable kbCheck = this::checkKeyboard;
+
+    /** Re-reads what has focus and tells the phone remote if typing started, stopped or moved field. */
+    void checkKeyboard() {
+        boolean ime = false;
+        try {
+            for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) { ime = true; break; }
+            }
+        } catch (Exception ignored) { }
+        AccessibilityNodeInfo f = null;
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null) f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        } catch (Exception ignored) { }
+        boolean editable = f != null && f.isEditable();
+        String hint = "", text = "", key = ime ? "ime" : "";
+        boolean password = false;
+        if (editable) {
+            CharSequence h = Build.VERSION.SDK_INT >= 26 ? f.getHintText() : null;
+            if (h == null || h.length() == 0) h = f.getContentDescription();
+            hint = h == null ? "" : h.toString();
+            boolean showingHint = Build.VERSION.SDK_INT >= 26 && f.isShowingHintText();
+            CharSequence t = f.getText();
+            text = showingHint || t == null ? "" : t.toString();
+            if (!hint.isEmpty() && text.equals(hint)) text = ""; // older Android reports the hint as the text
+            password = f.isPassword();
+            if (password) text = "";
+            key = f.getWindowId() + ":" + f.hashCode();
+        }
+        boolean active = editable || ime;
+        kbIme = ime;
+        if (active == kbActive && key.equals(kbKey)) return;
+        kbKey = key;
+        kbHint = hint; kbText = text; kbPassword = password;
+        kbActive = active;
+        RemoteServer.keyboardChanged();
     }
     @Override public void onInterrupt() { }
 

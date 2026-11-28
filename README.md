@@ -39,6 +39,7 @@ Open `http://<tv-ip>:8765` on any phone on the same Wi-Fi and type the PIN from 
 
 - **App grid** to launch anything in one tap
 - **Real key presses**, so the arrows work inside YouTube too
+- **Phone keyboard**: select a text box on the TV and a keyboard pops up on your phone. For YouTube search, tap ⌨
 - **Mouse mode**: a touchpad with tap, long-press and two-finger scroll
 - **Sleep**: the screen goes black and the music keeps playing
 - Volume, Back, Home, the theme picker and a party-mode switch

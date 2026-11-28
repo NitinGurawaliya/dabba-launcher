@@ -21,6 +21,7 @@ import java.lang.reflect.Method;
  *   d x1 y1 x2 y2 ms          drag from (x1, y1) to (x2, y2) over ms milliseconds
  *   x package                 fully close an app (memory guard; only used for the Play Store)
  *   b package                 close an app's background processes (memory guard)
+ *   w text                    type text as key presses (URL-encoded, like `input text`)
  *
  * Run as: CLASSPATH=<this apk> app_process /system/bin com.dabba.launcher.Injector
  */
@@ -51,6 +52,7 @@ public final class Injector {
                     case "b": activityManager("killBackgroundProcesses", p[1]); break; // close only if in background
                     case "g": System.out.println("removed " + removeHiddenGoogleSignIn()); break;
                     case "n": System.out.println(nowPlaying()); break;
+                    case "w": type(java.net.URLDecoder.decode(p.length > 1 ? p[1] : "", "UTF-8")); break;
                     default: key(Integer.parseInt(p[0]));
                 }
                 System.out.println("ok");
@@ -131,6 +133,18 @@ public final class Injector {
 
     private static void send(android.view.InputEvent e) throws Exception {
         inject.invoke(manager, e, 0); // async: never block on a busy app
+    }
+
+    /** Types text the way a hardware keyboard would (for search boxes that aren't real text fields). */
+    private static void type(String text) throws Exception {
+        if (text.isEmpty()) return;
+        KeyEvent[] events = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray());
+        if (events == null) { // characters the keymap can't produce: send them one by one as text events
+            long now = SystemClock.uptimeMillis();
+            send(new KeyEvent(now, text, KeyCharacterMap.VIRTUAL_KEYBOARD, 0));
+            return;
+        }
+        for (KeyEvent e : events) send(KeyEvent.changeTimeRepeat(e, SystemClock.uptimeMillis(), 0));
     }
 
     private static void key(int code) throws Exception {

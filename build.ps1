@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force "$out\classes", "$out\dex" | Out-Null
 
 & "$bt\aapt2.exe" compile --dir "$root\res" -o "$out\res.zip";                         Test-Step 'aapt2 compile'
 & "$bt\aapt2.exe" link -o "$out\unsigned.apk" -I $jar --manifest "$root\AndroidManifest.xml" `
-    --min-sdk-version 21 --target-sdk-version 34 --version-code 30 --version-name 4.3 "$out\res.zip"; Test-Step 'aapt2 link'
+    --min-sdk-version 21 --target-sdk-version 34 --version-code 31 --version-name 4.4 "$out\res.zip"; Test-Step 'aapt2 link'
 
 $src = Get-ChildItem "$root\src" -Recurse -Filter *.java | ForEach-Object { $_.FullName }
 & javac --release 11 -encoding UTF-8 -nowarn -classpath $jar -d "$out\classes" $src;    Test-Step 'javac'

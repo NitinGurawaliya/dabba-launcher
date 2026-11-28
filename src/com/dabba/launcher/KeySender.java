@@ -45,6 +45,12 @@ final class KeySender {
 
     boolean tap(int x, int y) { return send("t " + x + " " + y); }
 
+    /** Types text as key presses (for search boxes that aren't real text fields, e.g. YouTube's). */
+    boolean type(String text) {
+        try { return send("w " + java.net.URLEncoder.encode(text, "UTF-8").replace("+", "%20")); }
+        catch (java.io.UnsupportedEncodingException e) { return false; }
+    }
+
     boolean longPress(int x, int y) { return send("l " + x + " " + y); }
 
     boolean scroll(int x, int y, float amount) { return send("s " + x + " " + y + " " + amount); }

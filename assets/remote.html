@@ -113,6 +113,21 @@
   .tog.on { background: var(--accent); }
   .tog.on::after { left: 23px; }
 
+  #kb { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: center; z-index: 4; }
+  #kb.open { display: flex; }
+  #kb .panel { width: 100%; max-width: 440px; background: #151a28; border-radius: 22px 22px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+               box-shadow: 0 -12px 40px rgba(0,0,0,.55); }
+  #kb .top { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 10px; }
+  #kb .top b { font-size: 15px; } #kb .top span { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  #kb .x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--tile); color: #dfe6f7; font-size: 18px; cursor: pointer; }
+  #kb form { display: flex; gap: 8px; }
+  #kb input { flex: 1; min-width: 0; font: 500 18px inherit; padding: 13px 14px; border-radius: 14px; border: 1px solid #2a3348;
+              background: #0f1320; color: #fff; outline: none; user-select: text; -webkit-user-select: text; }
+  #kb input:focus { border-color: var(--accent); }
+  #kb .go { flex: none; padding: 0 18px; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font: 600 15px inherit; cursor: pointer; }
+  #kb .tap { margin: 8px 2px 0; color: var(--muted); font-size: 12px; min-height: 16px; }
+  .mini .kbBtn.on { background: rgba(61,123,253,.3); color: #fff; }
+
   #gate { position: fixed; inset: 0; background: rgba(8,10,16,.96); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 5; }
   #gate form { width: 100%; max-width: 340px; text-align: center; }
   #gate h2 { margin: 0 0 6px; font-size: 20px; }
@@ -157,6 +172,7 @@
 
   <div class="mini">
     <button class="sq" data-k="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/></svg></button>
+    <button class="sq kbBtn" id="kbBtn" aria-label="Keyboard"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7.5 14h9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <button class="moon" id="sleepBtn"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="currentColor"/></svg><span id="sleepText">Sleep</span></button>
     <button class="sq" data-k="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
   </div>
@@ -176,6 +192,17 @@
     <div class="opts" id="opts"></div>
     <div class="row"><span>New random theme each time you go Home</span><button class="tog" id="shuffleTog" aria-label="Random theme"></button></div>
     <div class="row"><span>Party mode (dancer when music plays on Home)</span><button class="tog" id="partyTog" aria-label="Party mode"></button></div>
+  </div>
+</div>
+
+<div id="kb">
+  <div class="panel">
+    <div class="top"><div><b>Type on TV</b><span id="kbHint"></span></div><button class="x" id="kbClose" aria-label="Close keyboard">×</button></div>
+    <form id="kbForm" autocomplete="off">
+      <input id="kbIn" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type here">
+      <button class="go" type="submit">Go</button>
+    </form>
+    <div class="tap" id="kbTap"></div>
   </div>
 </div>
 
@@ -243,8 +270,53 @@ function openWs() {
   try { ws = new WebSocket(`ws://${location.host}/ws?pin=${encodeURIComponent(pin)}`); } catch (e) { return; }
   ws.onopen = () => { wsOk = true; };
   ws.onclose = ws.onerror = () => { wsOk = false; clearTimeout(wsRetry); wsRetry = setTimeout(openWs, 1500); };
+  ws.onmessage = e => { if (typeof e.data === 'string' && e.data.startsWith('kb ')) { try { onKb(JSON.parse(e.data.slice(3))); } catch (x) {} } };
 }
 function wsSend(s) { if (wsOk && ws && ws.readyState === 1) { ws.send(s); return true; } return false; }
+
+// ---- Keyboard: pops up by itself when a text field is selected on the TV; the ⌨ button opens it any time.
+let kbOpen = false, kbAuto = false, kbLast = '', kbTyped = 0, kbTimer = null, kbCur = null;
+function kbShow(auto, state) {
+  const inp = $('kbIn');
+  state = state || (kbCur && kbCur.on ? kbCur : { on: false, pw: false, hint: '', text: '' });
+  inp.type = state.pw ? 'password' : 'text';
+  $('kbHint').textContent = state.hint ? '· ' + state.hint : '';
+  if (!kbOpen || Date.now() - kbTyped > 1500) {
+    inp.value = state.text || ''; kbLast = inp.value;
+    // Tell the TV what the box starts with, so typing in boxes that only take key presses sends just the difference.
+    if (!wsSend('r ' + encodeURIComponent(inp.value))) api('/kbreset', { s: inp.value }).catch(() => {});
+  }
+  if (!kbOpen) { kbOpen = true; kbAuto = auto; $('kb').classList.add('open'); $('kbBtn').classList.add('on'); }
+  if (auto) { buzz(); try { navigator.vibrate && navigator.vibrate([20, 40, 20]); } catch (e) {} }
+  inp.focus();
+  // Browsers only raise the phone keyboard after a tap; say so when focusing didn't do it.
+  setTimeout(() => { $('kbTap').textContent = document.activeElement === inp ? '' : 'Tap the box to type'; }, 250);
+}
+function kbHide() {
+  kbOpen = false; kbAuto = false; clearTimeout(kbTimer);
+  $('kb').classList.remove('open'); $('kbBtn').classList.remove('on'); $('kbIn').blur();
+}
+let kbState = '';
+function onKb(s) {
+  kbCur = s;
+  const sig = JSON.stringify(s); if (sig === kbState) return; kbState = sig;
+  if (s.on) kbShow(true, s); else if (kbOpen && kbAuto) kbHide();
+}
+function kbSendText() {
+  clearTimeout(kbTimer);
+  const v = $('kbIn').value; if (v === kbLast) return; kbLast = v;
+  if (!wsSend('t ' + encodeURIComponent(v))) api('/text', { s: v }).catch(() => {});
+}
+$('kbIn').addEventListener('input', () => { kbTyped = Date.now(); clearTimeout(kbTimer); kbTimer = setTimeout(kbSendText, 90); });
+$('kbIn').addEventListener('focus', () => { $('kbTap').textContent = ''; });
+$('kbForm').onsubmit = e => {
+  e.preventDefault(); kbSendText(); buzz();
+  if (kbCur && kbCur.on) { setTimeout(() => { if (!wsSend('e')) api('/enter').catch(() => {}); }, 60); return; }
+  // Apps with their own search keyboard (YouTube) show results as you type: just get out of the way.
+  kbHide(); toast('Results are on the TV. Pick one with the arrows.');
+};
+$('kbBtn').onclick = () => { buzz(); if (kbOpen) kbHide(); else kbShow(false, null); };
+$('kbClose').onclick = () => { buzz(); kbHide(); };
 
 function flash(el) { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140); }
 function key(k) {
@@ -404,6 +476,7 @@ async function refresh() {
     warn(!s.a11y); setSleepUi(!!s.sleeping);
     if (s.theme) setThemeUi(s.theme, s.shuffle !== false);
     setPartyUi(s.partyOn !== false);
+    if (s.kb && !wsOk) onKb(s.kb); // without the live connection, pick up text fields from the regular check
     if (!allApps.length) { allApps = await api('/apps'); renderApps(); } // retry if the TV was restarting
   } catch (e) { if (e.message !== 'pin') { $('live').className = 'live off'; $('liveText').textContent = 'TV not reachable'; } }
 }

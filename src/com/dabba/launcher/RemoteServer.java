@@ -50,8 +50,72 @@ final class RemoteServer {
     private final ExecutorService actions = Executors.newSingleThreadExecutor();
     private int badPins;
     private long lockedUntil;
+    /** Open phone connections, so the TV can tell them when a text field wants typing. */
+    private final java.util.concurrent.CopyOnWriteArrayList<OutputStream> wsClients = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What we last put in the focused field, so key-press typing can send only the difference. */
+    private volatile String lastTyped = "";
 
     private RemoteServer(Context c) { ctx = c.getApplicationContext(); }
+
+    // ------------------------------------------------------------------ phone keyboard
+
+    /** Called by the accessibility service when a text field gains or loses focus on the TV. */
+    static void keyboardChanged() {
+        RemoteServer r = instance;
+        if (r == null) return;
+        r.lastTyped = RemoteAccessibilityService.kbText;
+        String msg = "kb " + kbJson();
+        for (OutputStream o : r.wsClients) r.pool.execute(() -> wsPush(o, msg));
+    }
+
+    private static String kbJson() {
+        return "{\"on\":" + RemoteAccessibilityService.kbActive + ",\"pw\":" + RemoteAccessibilityService.kbPassword
+                + ",\"hint\":" + json(RemoteAccessibilityService.kbHint) + ",\"text\":" + json(RemoteAccessibilityService.kbText) + "}";
+    }
+
+    /** One text frame from the TV to a phone (server frames are not masked). */
+    private static void wsPush(OutputStream o, String text) {
+        byte[] p = text.getBytes(StandardCharsets.UTF_8);
+        try {
+            synchronized (o) {
+                if (p.length < 126) o.write(new byte[]{(byte) 0x81, (byte) p.length});
+                else o.write(new byte[]{(byte) 0x81, 126, (byte) (p.length >> 8), (byte) p.length});
+                o.write(p);
+                o.flush();
+            }
+        } catch (IOException ignored) { }
+    }
+
+    /**
+     * Makes the focused field on the TV hold exactly `full`. Real text fields get it in one go; search
+     * boxes that aren't text fields (YouTube's, for one) get the difference as key presses.
+     */
+    private void typeText(String full) {
+        RemoteAccessibilityService s = RemoteAccessibilityService.instance;
+        if (s != null && s.setText(full)) { lastTyped = full; return; }
+        String last = lastTyped;
+        int same = 0;
+        while (same < last.length() && same < full.length() && last.charAt(same) == full.charAt(same)) same++;
+        KeySender k = KeySender.get(ctx);
+        for (int i = last.length(); i > same; i--) k.press(KeyEvent.KEYCODE_DEL);
+        if (same < full.length()) k.type(full.substring(same));
+        lastTyped = full;
+    }
+
+    /**
+     * The keyboard's Go / Search / Enter key. While the TV's own on-screen keyboard is up it takes a
+     * normal Enter as "press the highlighted key", so send the number-pad Enter, which text fields
+     * treat as Go but the on-screen keyboard lets through.
+     */
+    private boolean enterText() {
+        RemoteAccessibilityService s = RemoteAccessibilityService.instance;
+        if (s != null && s.enter()) return true;
+        // No real text field (e.g. YouTube's own search keyboard, which shows results as you type):
+        // Enter would press whatever button has focus there, such as voice search, so leave it alone.
+        if (!RemoteAccessibilityService.kbActive) return false;
+        int code = RemoteAccessibilityService.kbIme ? KeyEvent.KEYCODE_NUMPAD_ENTER : KeyEvent.KEYCODE_ENTER;
+        return KeySender.get(ctx).press(code);
+    }
 
     static synchronized void ensureStarted(Context c) {
         if (instance != null) return;
@@ -172,22 +236,28 @@ final class RemoteServer {
                 + "Sec-WebSocket-Accept: " + accept + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.flush();
         s.setSoTimeout(0);
-        while (true) {
-            int b0 = in.read(), b1 = in.read();
-            if (b0 < 0 || b1 < 0) return;
-            int op = b0 & 0x0F;
-            long len = b1 & 0x7F;
-            if (len == 126) len = (in.read() << 8) | in.read();
-            else if (len == 127) { len = 0; for (int i = 0; i < 8; i++) len = (len << 8) | in.read(); }
-            if (len > 65536) return;
-            byte[] mask = new byte[4];
-            if ((b1 & 0x80) != 0) readFully(in, mask);
-            byte[] p = new byte[(int) len];
-            readFully(in, p);
-            if ((b1 & 0x80) != 0) for (int i = 0; i < p.length; i++) p[i] ^= mask[i & 3];
-            if (op == 8) { out.write(new byte[]{(byte) 0x88, 0}); out.flush(); return; }
-            if (op == 9) { out.write(new byte[]{(byte) 0x8A, 0}); out.flush(); continue; }
-            if (op == 1) for (String cmd : new String(p, StandardCharsets.UTF_8).split("\n")) wsCommand(cmd.trim());
+        wsClients.add(out);
+        wsPush(out, "kb " + kbJson()); // a phone that connects while a text field is open gets the keyboard
+        try {
+            while (true) {
+                int b0 = in.read(), b1 = in.read();
+                if (b0 < 0 || b1 < 0) return;
+                int op = b0 & 0x0F;
+                long len = b1 & 0x7F;
+                if (len == 126) len = (in.read() << 8) | in.read();
+                else if (len == 127) { len = 0; for (int i = 0; i < 8; i++) len = (len << 8) | in.read(); }
+                if (len > 65536) return;
+                byte[] mask = new byte[4];
+                if ((b1 & 0x80) != 0) readFully(in, mask);
+                byte[] p = new byte[(int) len];
+                readFully(in, p);
+                if ((b1 & 0x80) != 0) for (int i = 0; i < p.length; i++) p[i] ^= mask[i & 3];
+                if (op == 8) { synchronized (out) { out.write(new byte[]{(byte) 0x88, 0}); out.flush(); } return; }
+                if (op == 9) { synchronized (out) { out.write(new byte[]{(byte) 0x8A, 0}); out.flush(); } continue; }
+                if (op == 1) for (String cmd : new String(p, StandardCharsets.UTF_8).split("\n")) wsCommand(cmd.trim());
+            }
+        } finally {
+            wsClients.remove(out);
         }
     }
 
@@ -220,6 +290,19 @@ final class RemoteServer {
                 case "k": { // real key press
                     int code = realKeyCode(a[1]);
                     if (code != 0) actions.execute(() -> KeySender.get(ctx).press(code));
+                    break;
+                }
+                case "t": { // phone keyboard: the whole field's text, URL-encoded
+                    String text = a.length > 1 ? URLDecoder.decode(a[1], "UTF-8") : "";
+                    actions.execute(() -> typeText(text));
+                    break;
+                }
+                case "e": // phone keyboard: Go / Search / Enter
+                    actions.execute(this::enterText);
+                    break;
+                case "r": { // phone keyboard opened: this is what its box holds now (start point for key typing)
+                    String text = a.length > 1 ? URLDecoder.decode(a[1], "UTF-8") : "";
+                    actions.execute(() -> lastTyped = text);
                     break;
                 }
                 default:
@@ -257,7 +340,8 @@ final class RemoteServer {
                         + ",\"sleeping\":" + (a11y != null && a11y.isSleeping())
                         + ",\"theme\":" + json(theme) + ",\"shuffle\":" + lp.getBoolean("shuffle", true)
                         + ",\"party\":" + json(PartyView.mode)
-                        + ",\"partyOn\":" + lp.getBoolean("party", true) + "}";
+                        + ",\"partyOn\":" + lp.getBoolean("party", true)
+                        + ",\"kb\":" + kbJson() + "}";
             }
 
             case "/sleep": {
@@ -311,12 +395,16 @@ final class RemoteServer {
                 return ok(done);
             }
 
-            case "/text":
-                if (a11y == null) return "{\"ok\":false,\"error\":\"a11y-off\"}";
-                return ok(run(() -> a11y.setText(q.containsKey("s") ? q.get("s") : "")));
+            case "/text": { // phone keyboard over plain HTTP (when the WebSocket is down)
+                String text = q.containsKey("s") ? q.get("s") : "";
+                return ok(run(() -> { typeText(text); return true; }));
+            }
             case "/enter":
-                if (a11y == null) return "{\"ok\":false,\"error\":\"a11y-off\"}";
-                return ok(run(a11y::enter));
+                return ok(run(this::enterText));
+            case "/kbreset": { // phone keyboard opened (HTTP fallback of the "r" command)
+                String text = q.containsKey("s") ? q.get("s") : "";
+                return ok(run(() -> { lastTyped = text; return true; }));
+            }
             case "/tap":
                 if (a11y == null) return "{\"ok\":false,\"error\":\"a11y-off\"}";
                 return ok(a11y.tap(f(q, "x"), f(q, "y")));
