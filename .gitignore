@@ -1,0 +1,29 @@
+# Downloaded build tools (setup-build-tools.ps1) and the signing key build.ps1 creates
+tools/sdk/
+tools/jdk*/
+tools/_download/
+tools/debug.keystore
+*.keystore
+*.jks
+
+# Build output (the prebuilt APK lives in release/)
+build/
+/DabbaLauncher.apk
+*.idsig
+
+# Dance renderer downloads and scratch output
+tools/dance-render/dl/
+tools/dance-render/out/
+
+# 3D scene project
+scene3d/node_modules/
+scene3d/dist/
+
+# Local-only files
+debloat/applied.log
+design/
+.claude/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

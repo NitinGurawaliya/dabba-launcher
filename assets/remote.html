@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1018">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TV Remote</title>
+<style>
+  :root {
+    --bg: #0d1018; --glow: #1d2540; --tile: rgba(255,255,255,.07); --ink: #fff; --muted: #9aa4bb;
+    --accent: #3d7bfd; --accent2: #2b55d9; --moon: #ffd166; --good: #39d98a; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { background: radial-gradient(520px 360px at 50% -40px, var(--glow), var(--bg) 70%) fixed, var(--bg);
+         color: var(--ink); font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  .wrap { max-width: 440px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column;
+          padding: calc(16px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); }
+
+  .bar { display: flex; align-items: center; justify-content: space-between; }
+  .bar b { font-size: 17px; letter-spacing: -.2px; }
+  .live { display: flex; gap: 7px; align-items: center; color: var(--muted); font-size: 13px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live.on i { background: var(--good); box-shadow: 0 0 10px var(--good); }
+  .live.off i { background: var(--bad); }
+
+  .warn { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,107,107,.12);
+          color: #ffb3b3; font-size: 13px; }
+  .warn button { margin-left: 6px; background: none; border: 0; color: #fff; text-decoration: underline; font: inherit; padding: 0; }
+
+  .apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 8px; margin-top: 20px; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: none; color: #c9d0e0;
+         font: 11px/1.2 inherit; padding: 0; cursor: pointer; }
+  .app .ic { width: 60px; height: 60px; border-radius: 18px; background: var(--tile); display: flex; align-items: center;
+             justify-content: center; overflow: hidden; transition: transform .12s, box-shadow .12s;
+             box-shadow: inset 0 1px 0 rgba(255,255,255,.08); }
+  .app .ic img { width: 72%; height: 72%; object-fit: contain; }
+  .app .ic .ph { font-size: 22px; font-weight: 700; color: #fff; }
+  .app span { max-width: 72px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .app:active .ic, .app.hit .ic { transform: scale(.88); box-shadow: 0 0 0 2px var(--accent); }
+  .more { grid-column: 1 / -1; justify-self: center; margin-top: -4px; background: var(--tile); border: 0; color: var(--muted);
+          border-radius: 99px; padding: 7px 16px; font: 12px inherit; cursor: pointer; }
+
+  .pad { margin: 26px auto 0; position: relative; width: 252px; height: 252px; border-radius: 50%; flex: none;
+         background: radial-gradient(circle at 50% 30%, #2a3250, #161b2a 72%);
+         box-shadow: inset 0 2px 0 rgba(255,255,255,.07), 0 20px 44px rgba(0,0,0,.55); }
+  .pad button { position: absolute; border: 0; background: none; color: #dfe6f7; cursor: pointer; border-radius: 50%;
+                display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+  .pad .arw { width: 74px; height: 74px; }
+  .pad .arw svg { width: 26px; height: 26px; transition: transform .1s; }
+  .pad .arw:active, .pad .arw.hit { background: rgba(255,255,255,.07); }
+  .pad .arw:active svg, .pad .arw.hit svg { transform: scale(.85); }
+  .pad .u { left: 89px; top: 4px; } .pad .d { left: 89px; bottom: 4px; }
+  .pad .l { left: 4px; top: 89px; } .pad .r { right: 4px; top: 89px; }
+  .pad .ok { left: 81px; top: 81px; width: 90px; height: 90px; font: 700 17px inherit; letter-spacing: .5px; color: #fff;
+             background: linear-gradient(160deg, var(--accent), var(--accent2)); box-shadow: 0 10px 26px rgba(61,123,253,.45); }
+  .pad .ok:active, .pad .ok.hit { transform: scale(.94); }
+
+  .mini { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; padding: 0 6px; }
+  .mini button { height: 54px; border: 0; border-radius: 27px; background: var(--tile); color: #dfe6f7; cursor: pointer;
+                 display: flex; align-items: center; justify-content: center; gap: 8px; font: 600 15px inherit; }
+  .mini .sq { width: 54px; }
+  .mini .sq svg { width: 22px; height: 22px; }
+  .mini button:active { transform: scale(.94); }
+  .moon { padding: 0 22px; background: rgba(255,209,102,.13) !important; color: var(--moon) !important; }
+  .moon.on { background: var(--moon) !important; color: #1a1400 !important; box-shadow: 0 0 24px rgba(255,209,102,.45); }
+  .moon svg { width: 18px; height: 18px; }
+
+  .modes { display: flex; margin: 16px auto 0; padding: 4px; border-radius: 14px; background: var(--tile); width: 100%; max-width: 300px; }
+  .modes button { flex: 1; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: 600 14px inherit; cursor: pointer; }
+  .modes button.on { background: #2b3553; color: #fff; }
+  .pad-area { margin-top: 22px; }
+  .touchpad { position: relative; height: 300px; border-radius: 26px; touch-action: none; cursor: crosshair;
+              background: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1.5px) 0 0 / 18px 18px, linear-gradient(160deg, #1b2236, #121725);
+              box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 14px 34px rgba(0,0,0,.45); overflow: hidden; }
+  .touchpad .hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: #6f7a93; font-size: 12px; line-height: 1.6; pointer-events: none; }
+  .touchpad .dot { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(61,123,253,.25);
+                   box-shadow: 0 0 0 1px rgba(61,123,253,.6); opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .touchpad.down .dot { opacity: 1; }
+  .clicks { display: flex; gap: 10px; margin-top: 12px; }
+  .clicks button { flex: 1; height: 50px; border: 0; border-radius: 16px; background: var(--tile); color: #dfe6f7; font: 600 14px inherit; cursor: pointer; }
+  .clicks button:active, .clicks button.hit { background: rgba(255,255,255,.14); }
+  .clicks .primary { background: rgba(61,123,253,.25); color: #fff; }
+  .hidden { display: none !important; }
+  .vol { display: flex; margin: 16px auto 0; height: 54px; border-radius: 27px; background: var(--tile); overflow: hidden; width: 100%; max-width: 300px; }
+  .vol button { flex: 1; border: 0; background: none; color: #dfe6f7; display: flex; align-items: center; justify-content: center; cursor: pointer; touch-action: manipulation; }
+  .vol button + button { border-left: 1px solid rgba(255,255,255,.08); }
+  .vol button:active, .vol button.hit { background: rgba(255,255,255,.1); }
+  .vol svg { width: 24px; height: 24px; }
+  .themeBtn { margin: 16px auto 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 8px;
+              border: 0; border-radius: 22px; background: var(--tile); color: #dfe6f7; font: 600 14px inherit; cursor: pointer; }
+  .themeBtn:active { transform: scale(.96); }
+  .sw { width: 28px; height: 28px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+  .sw.aurora { background: radial-gradient(circle at 30% 30%, #5865f2, transparent 60%), radial-gradient(circle at 75% 70%, #14b8a6, transparent 60%), #0b1023; }
+  .sw.neon { background: linear-gradient(#ff2d95, #ffd25a 45%, #12051f 46%), #12051f; box-shadow: inset 0 0 0 2px #ff4fd8; }
+  .sw.cinema { background: linear-gradient(135deg, #222, #000); box-shadow: inset 0 0 0 2px #ffd166; }
+  .sw.paper { background: radial-gradient(#00000030 1px, transparent 1.5px) 0 0 / 5px 5px, #efeee9; box-shadow: inset 0 0 0 2px #e2231a; }
+  .sw.holo { background: radial-gradient(circle at 50% 55%, #e0242c 0 30%, transparent 70%), radial-gradient(#ffffff90 .6px, transparent 1px) 0 0 / 6px 6px, #02040a; box-shadow: inset 0 0 0 2px #7fe3ff; }
+  .sw.glass { background: radial-gradient(circle at 30% 30%, #b4141e, transparent 60%), radial-gradient(circle at 75% 55%, #6d3bd6, transparent 60%), #07080d; box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+  #sheet { position: fixed; inset: 0; background: rgba(5,7,12,.6); display: none; align-items: flex-end; justify-content: center; z-index: 4; }
+  #sheet.open { display: flex; }
+  #sheet .panel { width: 100%; max-width: 440px; background: #151a28; border-radius: 22px 22px 0 0; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); }
+  #sheet h3 { margin: 2px 4px 14px; font-size: 16px; }
+  #sheet .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #sheet .opt { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 0; background: var(--tile); color: #fff; font: 600 14px inherit; cursor: pointer; text-align: left; }
+  #sheet .opt.on { box-shadow: 0 0 0 2px var(--accent); }
+  #sheet .row { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 6px 0; border-top: 1px solid #222a3d; color: #c9d0e0; }
+  .tog { width: 50px; height: 30px; border-radius: 15px; border: 0; background: #2a3348; position: relative; cursor: pointer; flex: none; }
+  .tog::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .tog.on { background: var(--accent); }
+  .tog.on::after { left: 23px; }
+
+  #gate { position: fixed; inset: 0; background: rgba(8,10,16,.96); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 5; }
+  #gate form { width: 100%; max-width: 340px; text-align: center; }
+  #gate h2 { margin: 0 0 6px; font-size: 20px; }
+  #gate p { color: var(--muted); margin: 0 0 18px; }
+  #gate input { width: 100%; font: 600 28px/1 inherit; letter-spacing: 10px; text-align: center; padding: 14px; border-radius: 14px;
+                border: 1px solid #2a3348; background: #121726; color: #fff; outline: none; }
+  #gate input:focus { border-color: var(--accent); }
+  #gate button { margin-top: 14px; width: 100%; padding: 14px; border-radius: 14px; border: 0; background: var(--accent); color: #fff; font: 600 16px inherit; }
+  #gate .err { color: var(--bad); min-height: 20px; margin-top: 10px; font-size: 13px; }
+  #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #262f45;
+           padding: 10px 16px; border-radius: 12px; display: none; font-size: 13px; z-index: 6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><b>Living room TV</b><span class="live" id="live"><i></i><span id="liveText">connecting…</span></span></div>
+  <div class="warn" id="warn">Remote control is off on the TV.<button id="setupBtn">Fix it</button></div>
+
+  <div class="apps" id="apps"></div>
+
+  <div class="modes"><button id="modeRemote" class="on">Remote</button><button id="modeMouse">Mouse</button></div>
+
+  <div class="pad-area hidden" id="mouseArea">
+    <div class="touchpad" id="touchpad">
+      <div class="dot" id="tpDot"></div>
+      <div class="hint">Slide to move · tap to click · hold to long-press<br>Two fingers up/down to scroll</div>
+    </div>
+    <div class="clicks">
+      <button class="primary" id="btnClick">Click</button>
+      <button id="btnLong">Long press</button>
+      <button id="btnBack2">Back</button>
+    </div>
+  </div>
+
+  <div class="pad" id="dpad">
+    <button class="arw u" data-k="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="arw l" data-k="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="ok" data-k="ok">OK</button>
+    <button class="arw r" data-k="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="arw d" data-k="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+
+  <div class="mini">
+    <button class="sq" data-k="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-3)"/></svg></button>
+    <button class="moon" id="sleepBtn"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="currentColor"/></svg><span id="sleepText">Sleep</span></button>
+    <button class="sq" data-k="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg></button>
+  </div>
+
+  <div class="vol">
+    <button data-k="vol_down" aria-label="Volume down"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 12h5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button data-k="vol_mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button data-k="vol_up" aria-label="Volume up"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 12h5M18.5 9.5v5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  </div>
+
+  <button class="themeBtn" id="themeBtn"><span class="sw aurora" id="themeSw"></span><span id="themeName">Theme</span></button>
+</div>
+
+<div id="sheet">
+  <div class="panel">
+    <h3>TV theme &amp; party mode</h3>
+    <div class="opts" id="opts"></div>
+    <div class="row"><span>New random theme each time you go Home</span><button class="tog" id="shuffleTog" aria-label="Random theme"></button></div>
+    <div class="row"><span>Party mode (dancer when music plays on Home)</span><button class="tog" id="partyTog" aria-label="Party mode"></button></div>
+  </div>
+</div>
+
+<div id="gate">
+  <form id="pinForm">
+    <h2>Connect to your TV</h2>
+    <p>Enter the 6-digit PIN shown at the top of the TV home screen.</p>
+    <input type="password" id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off">
+    <button type="submit">Connect</button>
+    <div class="err" id="pinErr"></div>
+  </form>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pin = '';
+try { pin = localStorage.getItem('tvpin') || ''; } catch (e) {}
+let allApps = [], showAll = false;
+const HOME_COUNT = 8;
+
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2400); }
+function buzz() { try { navigator.vibrate && navigator.vibrate(8); } catch (e) {} }
+
+async function api(path, params = {}) {
+  const r = await fetch(path + '?' + new URLSearchParams({ ...params, pin }));
+  if (r.status === 403) { gate('Wrong PIN, or too many tries: wait a minute.'); throw new Error('pin'); }
+  return r.json();
+}
+function gate(err) { $('gate').style.display = 'flex'; $('pinErr').textContent = err || ''; setTimeout(() => $('pin').focus(), 50); }
+
+$('pinForm').onsubmit = async e => {
+  e.preventDefault();
+  pin = $('pin').value.trim();
+  try { await api('/status'); try { localStorage.setItem('tvpin', pin); } catch (e) {} $('gate').style.display = 'none'; start(); } catch (e) {}
+};
+
+function renderApps() {
+  const list = showAll ? allApps : allApps.slice(0, HOME_COUNT);
+  const box = $('apps'); box.textContent = '';
+  for (const a of list) {
+    const b = document.createElement('button'); b.className = 'app';
+    const ic = document.createElement('div'); ic.className = 'ic';
+    const img = new Image(); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+    img.src = '/icon?' + new URLSearchParams({ pkg: a.pkg, pin });
+    img.onerror = () => { ic.innerHTML = `<span class="ph">${(a.label[0] || '?').toUpperCase()}</span>`; };
+    ic.appendChild(img);
+    const s = document.createElement('span'); s.textContent = a.label;
+    b.append(ic, s);
+    b.onclick = () => { buzz(); flash(b); api('/launch', { pkg: a.pkg }).catch(() => {}); };
+    box.appendChild(b);
+  }
+  if (allApps.length > HOME_COUNT) {
+    const m = document.createElement('button'); m.className = 'more';
+    m.textContent = showAll ? 'Show less' : `All apps (${allApps.length})`;
+    m.onclick = () => { showAll = !showAll; renderApps(); };
+    box.appendChild(m);
+  }
+}
+
+// One always-open connection for keys and the mouse (falls back to normal requests if it drops).
+let ws = null, wsOk = false, wsRetry = null;
+function openWs() {
+  if (!pin || (ws && ws.readyState <= 1)) return;
+  try { ws = new WebSocket(`ws://${location.host}/ws?pin=${encodeURIComponent(pin)}`); } catch (e) { return; }
+  ws.onopen = () => { wsOk = true; };
+  ws.onclose = ws.onerror = () => { wsOk = false; clearTimeout(wsRetry); wsRetry = setTimeout(openWs, 1500); };
+}
+function wsSend(s) { if (wsOk && ws && ws.readyState === 1) { ws.send(s); return true; } return false; }
+
+function flash(el) { el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 140); }
+function key(k) {
+  buzz(); const b = document.querySelector(`[data-k="${k}"]`); if (b) flash(b);
+  if (wsSend('k ' + k)) return;
+  api('/key', { k }).then(j => { if (j.error === 'a11y-off') warn(true); }).catch(() => {});
+}
+
+// Arrows repeat while held, like a real remote.
+document.querySelectorAll('[data-k]').forEach(b => {
+  const k = b.dataset.k, repeat = ['up', 'down', 'left', 'right', 'vol_up', 'vol_down'].includes(k);
+  let t1, t2;
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); key(k); if (repeat) t1 = setTimeout(() => t2 = setInterval(() => key(k), 130), 420); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+});
+
+let sleeping = false;
+function setSleepUi(s) { sleeping = s; $('sleepBtn').classList.toggle('on', s); $('sleepText').textContent = s ? 'Wake' : 'Sleep'; }
+$('sleepBtn').onclick = async () => {
+  buzz();
+  try { const j = await api('/sleep', { on: sleeping ? '0' : '1' }); if (j.ok) { setSleepUi(j.sleeping); toast(j.sleeping ? 'Screen off. Sound keeps playing.' : 'Screen on'); } else if (j.error === 'a11y-off') warn(true); } catch (e) {}
+};
+$('setupBtn').onclick = () => api('/setup').then(() => toast('Opened the setting on the TV'));
+
+const THEMES = [['aurora', 'Aurora Glass'], ['neon', 'Neon Arcade'], ['cinema', 'Cinema'], ['paper', 'Paper Dot'], ['holo', 'Holo Ring'], ['glass', 'Liquid Glass']];
+let curTheme = 'aurora', shuffle = true;
+function setThemeUi(id, sh) {
+  curTheme = id; shuffle = sh;
+  const name = (THEMES.find(x => x[0] === id) || ['', 'Theme'])[1];
+  $('themeName').textContent = (sh ? 'Theme: ' : 'Theme: ') + name + (sh ? '  ·  random' : '');
+  $('themeSw').className = 'sw ' + id;
+  $('opts').querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.dataset.t === id));
+  $('shuffleTog').classList.toggle('on', sh);
+}
+$('opts').innerHTML = THEMES.map(([id, n]) => `<button class="opt" data-t="${id}"><span class="sw ${id}"></span>${n}</button>`).join('');
+$('opts').onclick = async e => {
+  const b = e.target.closest('.opt'); if (!b) return;
+  buzz();
+  try { const j = await api('/theme', { name: b.dataset.t }); if (j.ok) { setThemeUi(b.dataset.t, shuffle); toast('Theme changed on the TV'); } } catch (e) {}
+  $('sheet').classList.remove('open');
+};
+$('shuffleTog').onclick = async () => {
+  buzz();
+  try { const j = await api('/shuffle', { on: shuffle ? '0' : '1' }); setThemeUi(curTheme, j.shuffle); } catch (e) {}
+};
+let partyOn = true;
+function setPartyUi(on) { partyOn = on; $('partyTog').classList.toggle('on', on); }
+$('partyTog').onclick = async () => {
+  buzz();
+  try {
+    const j = await api('/party', { on: partyOn ? '0' : '1' });
+    setPartyUi(j.partyOn); toast(j.partyOn ? 'Party mode on' : 'Party mode off');
+  } catch (e) {}
+};
+$('themeBtn').onclick = () => { buzz(); $('sheet').classList.add('open'); };
+$('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').classList.remove('open'); };
+
+// ---------------------------------------------------------------- mouse mode
+function setMode(m) {
+  const mouse = m === 'mouse';
+  $('dpad').classList.toggle('hidden', mouse);
+  $('mouseArea').classList.toggle('hidden', !mouse);
+  $('modeRemote').classList.toggle('on', !mouse);
+  $('modeMouse').classList.toggle('on', mouse);
+  try { localStorage.setItem('mode', m); } catch (e) {}
+  if (mouse) api('/mouse/move', { dx: 0, dy: 0 }).catch(() => {}); // show the cursor on the TV
+}
+$('modeRemote').onclick = () => { buzz(); setMode('remote'); };
+$('modeMouse').onclick = () => { buzz(); setMode('mouse'); };
+
+// Movement is streamed every screen frame over the open connection (no waiting for replies).
+// Without it, it falls back to one request at a time.
+let accX = 0, accY = 0, moving = false, accScroll = 0;
+function flushMove() {
+  const dx = Math.round(accX), dy = Math.round(accY);
+  if (dx || dy) {
+    if (wsSend(`m ${dx} ${dy}`)) { accX -= dx; accY -= dy; }
+    else if (!moving) {
+      accX -= dx; accY -= dy; moving = true;
+      api('/mouse/move', { dx, dy }).catch(() => {}).finally(() => { moving = false; });
+    }
+  }
+  requestAnimationFrame(flushMove);
+}
+requestAnimationFrame(flushMove);
+function click(kind) {
+  buzz();
+  if (wsSend(kind === 'long' ? 'l' : 'c')) return;
+  api(kind === 'long' ? '/mouse/long' : '/mouse/click').then(j => { if (j.error === 'a11y-off') warn(true); }).catch(() => {});
+}
+function scrollBy(notches) { if (notches && !wsSend('s ' + notches)) api('/mouse/scroll', { dy: notches }).catch(() => {}); }
+
+const tp = $('touchpad'), dot = $('tpDot');
+const GAIN = 2.2; // phone pixels -> TV pixels; faster swipes go further (acceleration below)
+let t0 = 0, sx = 0, sy = 0, lx = 0, ly = 0, lt = 0, moved = false, fingers = 0, longTimer = null, longDone = false, scrollY0 = 0;
+function accel(d, dt) { const v = Math.abs(d) / Math.max(1, dt); return d * GAIN * (1 + Math.min(2.5, v * 1.2)); }
+function showDot(x, y) { const r = tp.getBoundingClientRect(); dot.style.left = (x - r.left) + 'px'; dot.style.top = (y - r.top) + 'px'; }
+
+tp.addEventListener('touchstart', e => {
+  e.preventDefault();
+  fingers = e.touches.length;
+  const p = e.touches[0];
+  t0 = lt = performance.now(); sx = lx = p.clientX; sy = ly = p.clientY; moved = false; longDone = false;
+  scrollY0 = fingers >= 2 ? (e.touches[0].clientY + e.touches[1].clientY) / 2 : 0;
+  tp.classList.add('down'); showDot(p.clientX, p.clientY);
+  clearTimeout(longTimer);
+  if (fingers === 1) longTimer = setTimeout(() => { if (!moved) { longDone = true; click('long'); } }, 550);
+}, { passive: false });
+
+tp.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const now = performance.now();
+  if (e.touches.length >= 2) { // two fingers: scroll
+    clearTimeout(longTimer); moved = true; fingers = 2;
+    const y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    accScroll += (scrollY0 - y) / 28; scrollY0 = y; // finger up = scroll down, like a laptop touchpad
+    const n = Math.trunc(accScroll); if (n) { accScroll -= n; scrollBy(n); }
+    return;
+  }
+  const p = e.touches[0], dx = p.clientX - lx, dy = p.clientY - ly, dt = now - lt;
+  lx = p.clientX; ly = p.clientY; lt = now; showDot(p.clientX, p.clientY);
+  if (!moved && Math.hypot(p.clientX - sx, p.clientY - sy) > 6) { moved = true; clearTimeout(longTimer); }
+  if (moved) { accX += accel(dx, dt); accY += accel(dy, dt); }
+}, { passive: false });
+
+tp.addEventListener('touchend', e => {
+  e.preventDefault();
+  if (e.touches.length > 0) return; // wait until every finger is up
+  clearTimeout(longTimer); tp.classList.remove('down');
+  if (!moved && !longDone && fingers === 1 && performance.now() - t0 < 350) click('click');
+  fingers = 0;
+}, { passive: false });
+
+// Laptop: drag on the pad to move, click to click, mouse wheel to scroll.
+let mDown = false, mMoved = false;
+tp.addEventListener('mousedown', e => { mDown = true; mMoved = false; lx = e.clientX; ly = e.clientY; lt = performance.now(); });
+window.addEventListener('mousemove', e => {
+  if (!mDown) return;
+  const now = performance.now(), dx = e.clientX - lx, dy = e.clientY - ly;
+  if (Math.abs(dx) + Math.abs(dy) > 2) mMoved = true;
+  accX += accel(dx, now - lt); accY += accel(dy, now - lt); lx = e.clientX; ly = e.clientY; lt = now;
+});
+window.addEventListener('mouseup', () => { if (mDown && !mMoved) click('click'); mDown = false; });
+tp.addEventListener('wheel', e => { e.preventDefault(); scrollBy(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+
+$('btnClick').onclick = () => click('click');
+$('btnLong').onclick = () => click('long');
+$('btnBack2').onclick = () => key('back');
+try { if (localStorage.getItem('mode') === 'mouse') setMode('mouse'); } catch (e) {}
+
+function warn(on) { $('warn').style.display = on ? 'block' : 'none'; }
+async function refresh() {
+  try {
+    const s = await api('/status');
+    $('live').className = 'live on'; $('liveText').textContent = 'connected';
+    warn(!s.a11y); setSleepUi(!!s.sleeping);
+    if (s.theme) setThemeUi(s.theme, s.shuffle !== false);
+    setPartyUi(s.partyOn !== false);
+    if (!allApps.length) { allApps = await api('/apps'); renderApps(); } // retry if the TV was restarting
+  } catch (e) { if (e.message !== 'pin') { $('live').className = 'live off'; $('liveText').textContent = 'TV not reachable'; } }
+}
+async function start() {
+  openWs();
+  refresh();
+  try { allApps = await api('/apps'); renderApps(); } catch (e) {}
+}
+
+// Laptop keyboard still works as a remote.
+const keymap = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok', Escape: 'back', Backspace: 'back', h: 'home', H: 'home',
+                 '+': 'vol_up', '=': 'vol_up', '-': 'vol_down', m: 'vol_mute', M: 'vol_mute' };
+document.addEventListener('keydown', e => {
+  if ($('gate').style.display !== 'none' || e.target.tagName === 'INPUT') return;
+  const k = keymap[e.key]; if (k) { e.preventDefault(); key(k); }
+});
+
+setInterval(() => { if ($('gate').style.display === 'none' && !document.hidden) refresh(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pin) { refresh(); openWs(); } });
+if (pin) { api('/status').then(() => { $('gate').style.display = 'none'; start(); }).catch(() => {}); } else gate();
+</script>
+</body>
+</html>

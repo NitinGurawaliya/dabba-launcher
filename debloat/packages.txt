@@ -1,0 +1,30 @@
+# Apps switched off on the TV (pm disable-user). One package per line; '#' starts a comment.
+# Undo everything with:  .\debloat\restore.ps1 -Tv <ip>:5555
+#
+# This list was made for a budget VSTV / MediaTek Android TV (com.vstv.* apps). Packages that are
+# not on your TV are skipped. Never disable your TV's settings app, its input/HDMI apps or the
+# system fallback home - check every line against `adb shell pm list packages` first.
+
+# Recommended junk
+com.vstv.pisces.wave.launcher        # old slow VSTV launcher (replaced by Dabba Launcher)
+com.vstv.tv.assistant                # "TvAssistant"
+com.vstv.diagnosis                   # "Diagnosis" tool
+com.google.android.katniss           # Google voice search (needs a mic remote)
+com.android.soundrecorder            # Sound Recorder
+com.android.printspooler             # printing
+com.android.dreams.basic             # screensaver
+
+# Firmware updaters
+com.vstv.hi.ota                      # OTA updates
+com.vstv.upgradecenter               # Upgrade Center
+
+# MiraCast
+# com.vstv.mcast                     # MiraCast: turned back on (used to extend the laptop screen)
+
+# Media Center
+com.vstv_india.mediacenter           # USB media player
+
+# Deliberately KEPT (do not add): com.vstv.fbhome (Android's safety fallback home),
+# com.mediatek.* (TV picture, HDMI inputs), com.vs.phoneremote.google (your phone remote),
+# com.android.browser (backup way to install apps), com.android.vending (app updates),
+# com.google.android.gms/gsf, com.vstv.septembersettings, com.android.tv.settings.

@@ -1,0 +1,239 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>cast</title></head>
+<body style="margin:0;background:#000">
+<pre id="out">pending</pre>
+<script type="importmap">{"imports":{"three":"/dl/three.module.js","three/addons/":"/dl/jsm/"}}</script>
+<script type="module">
+// Renders one dance move of one character into greyscale frames (light x coverage per pixel),
+// so the TV can tint them with each song's colours. Output JSON in #out (read via --dump-dom).
+//   m=samba&start=0.33&span=0.3   section of the motion-captured samba (three.js examples)
+//   m=robot&clip=Jump             a clip of RobotExpressive (CC0, three.js examples)
+//   m=pip|kiko&move=spin          original characters built here, with hand-made 4-beat moves
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const out = document.getElementById('out');
+const P = new URLSearchParams(location.search);
+const M = P.get('m'), FW = +(P.get('w') || 176), FH = +(P.get('h') || 256), SS = 2, N = +(P.get('n') || 32);
+const FIT = +(P.get('fit') || 1);
+
+const std = (c, e = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.05, emissive: e ? c : 0x000000, emissiveIntensity: e });
+const WHITE = std(0xffffff), DARK = std(0x161616), GREY = std(0x8a8a8a), GLOW = std(0xffffff, 0.7);
+
+function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+function group(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+function capsule(r, len, mat) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 16), mat); m.position.y = -len / 2 - r * 0.2; return m; }
+
+// ---- Pip: an original round blob creature with big eyes, stubby arms and an antenna
+function makePip() {
+  const root = new THREE.Group(), R = {};
+  R.root = root;
+  R.torso = group(root, 0, 0, 0);
+  const body = mesh(new THREE.SphereGeometry(1, 48, 36), WHITE, 0, 1.05, 0); body.scale.set(1, 0.92, 0.88); R.torso.add(body);
+  R.head = group(R.torso, 0, 1.05, 0);
+  for (const s of [-1, 1]) {
+    R.head.add(mesh(new THREE.SphereGeometry(0.27, 24, 18), GLOW, 0.36 * s, 0.28, 0.72));
+    R.head.add(mesh(new THREE.SphereGeometry(0.13, 16, 12), DARK, 0.36 * s, 0.26, 0.95));
+  }
+  const smile = mesh(new THREE.TorusGeometry(0.22, 0.045, 8, 24, Math.PI), DARK, 0, -0.12, 0.84); smile.rotation.z = Math.PI; R.head.add(smile);
+  R.head.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8), GREY, 0, 1.12, 0));
+  R.head.add(mesh(new THREE.SphereGeometry(0.13, 16, 12), GLOW, 0, 1.42, 0));
+  for (const s of [-1, 1]) {
+    const sh = group(R.torso, 0.9 * s, 1.2, 0);
+    sh.add(capsule(0.14, 0.5, WHITE));
+    sh.add(mesh(new THREE.SphereGeometry(0.19, 16, 12), WHITE, 0, -0.78, 0));
+    R[s < 0 ? 'armR' : 'armL'] = sh;
+    const ft = group(root, 0.42 * s, 0.14, 0.12);
+    const foot = mesh(new THREE.SphereGeometry(0.3, 20, 14), GREY); foot.scale.set(1, 0.55, 1.3); ft.add(foot);
+    R[s < 0 ? 'footR' : 'footL'] = ft;
+  }
+  return R;
+}
+
+// ---- Kiko: an original chibi kid in a hoodie with headphones
+function makeKiko() {
+  const root = new THREE.Group(), R = {};
+  R.root = root;
+  R.torso = group(root, 0, 1.25, 0);
+  const hoodie = mesh(new THREE.CapsuleGeometry(0.42, 0.5, 8, 20), WHITE, 0, 0.42, 0); hoodie.scale.set(1, 1, 0.8); R.torso.add(hoodie);
+  R.head = group(R.torso, 0, 0.98, 0);
+  const head = mesh(new THREE.SphereGeometry(0.62, 40, 30), WHITE, 0, 0.55, 0); R.head.add(head);
+  const hair = mesh(new THREE.SphereGeometry(0.65, 40, 30, 0, Math.PI * 2, 0, Math.PI * 0.42), GREY, 0, 0.6, -0.03); hair.rotation.x = -0.25; R.head.add(hair);
+  for (const s of [-1, 1]) {
+    R.head.add(mesh(new THREE.SphereGeometry(0.075, 12, 10), DARK, 0.22 * s, 0.52, 0.56));
+    const cup = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 20), DARK, 0.64 * s, 0.5, 0); cup.rotation.z = Math.PI / 2; R.head.add(cup);
+  }
+  const band = mesh(new THREE.TorusGeometry(0.68, 0.05, 8, 32, Math.PI), DARK, 0, 0.52, 0); R.head.add(band);
+  const smile = mesh(new THREE.TorusGeometry(0.11, 0.025, 6, 16, Math.PI), DARK, 0, 0.33, 0.58); smile.rotation.z = Math.PI; R.head.add(smile);
+  for (const s of [-1, 1]) {
+    const sh = group(R.torso, 0.5 * s, 0.78, 0);
+    sh.add(capsule(0.13, 0.32, WHITE));
+    const el = group(sh, 0, -0.5, 0);
+    el.add(capsule(0.12, 0.28, WHITE));
+    el.add(mesh(new THREE.SphereGeometry(0.14, 14, 10), WHITE, 0, -0.5, 0));
+    R[s < 0 ? 'armR' : 'armL'] = sh; R[s < 0 ? 'elbowR' : 'elbowL'] = el;
+    const hip = group(root, 0.2 * s, 1.18, 0);
+    hip.add(capsule(0.15, 0.38, GREY));
+    const kn = group(hip, 0, -0.58, 0);
+    kn.add(capsule(0.14, 0.36, GREY));
+    const shoe = mesh(new THREE.SphereGeometry(0.2, 16, 12), DARK, 0, -0.6, 0.08); shoe.scale.set(1, 0.6, 1.4); kn.add(shoe);
+    R[s < 0 ? 'hipR' : 'hipL'] = hip; R[s < 0 ? 'kneeR' : 'kneeL'] = kn;
+  }
+  return R;
+}
+
+// ---- Moves: functions of b in [0, 4) beats; every move loops seamlessly over 4 beats.
+const TAU = Math.PI * 2;
+function arms(R, lz, rz, lx = 0, rx = 0, le = 0, re = 0) {
+  const rest = R.armRest || 0; // rigs whose arms hang straight at 0 give their natural outward angle
+  R.armL.rotation.set(lx, 0, lz + rest); R.armR.rotation.set(rx, 0, -(rz + rest));
+  if (R.elbowL) { R.elbowL.rotation.x = -le; R.elbowR.rotation.x = -re; }
+}
+function legs(R, lk, rk, lb = 0, rb = 0) { // kick (hip forward) and knee bend
+  if (R.hipL) {
+    R.hipL.rotation.x = -lk; R.hipR.rotation.x = -rk;
+    if (R.kneeL) { R.kneeL.rotation.x = lb; R.kneeR.rotation.x = rb; }
+    else { R.hipL.rotation.x += lb * 0.25; R.hipR.rotation.x += rb * 0.25; } // no knees: hint the bend at the hip
+  }
+  if (R.footL) { R.footL.position.y = 0.14 + Math.max(0, lk) * 0.35; R.footR.position.y = 0.14 + Math.max(0, rk) * 0.35; R.footL.rotation.x = -lk * 0.5; R.footR.rotation.x = -rk * 0.5; }
+}
+const MOVES = {
+  bounce(R, b) {
+    const f = b % 1, h = Math.abs(Math.sin(Math.PI * f));
+    R.root.position.y = h * 0.16;
+    arms(R, 0.35 + 0.35 * h, 0.35 + 0.35 * h, -0.2, -0.2, 1.2, 1.2);
+    legs(R, 0.1 * h, 0.1 * h, 0.35 * (1 - h), 0.35 * (1 - h));
+    R.head.rotation.x = 0.15 * h;
+  },
+  wave(R, b) {
+    const s = Math.sin(TAU * b), sw = Math.sin(Math.PI * b / 2);
+    arms(R, 2.5 + 0.3 * s, 2.5 - 0.3 * s, 0, 0, 0.35 + 0.25 * s, 0.35 - 0.25 * s);
+    R.root.rotation.z = 0.09 * sw; R.root.position.y = 0.05 * Math.abs(Math.sin(Math.PI * (b % 1)));
+    R.head.rotation.z = -0.12 * sw;
+    legs(R, 0, 0, 0.15, 0.15);
+  },
+  disco(R, b) {
+    const B = Math.floor(b), f = b % 1, h = Math.abs(Math.sin(Math.PI * f)), up = B % 2 === 0;
+    if (up) arms(R, 0.45, 2.75, 0.2, -0.25, 1.7, 0); else arms(R, 2.75, 0.45, -0.25, 0.2, 0, 1.7);
+    R.root.position.x = (up ? -1 : 1) * 0.18 * h; R.root.rotation.z = (up ? 1 : -1) * 0.08;
+    R.root.position.y = 0.06 * h;
+    legs(R, up ? 0.25 : 0, up ? 0 : 0.25, up ? 0.3 : 0, up ? 0 : 0.3);
+    R.head.rotation.y = (up ? -1 : 1) * 0.35;
+  },
+  spin(R, b) {
+    const h = Math.abs(Math.sin(Math.PI * (b % 1)));
+    R.root.rotation.y = TAU * (b / 4);
+    arms(R, 1.45 + 0.15 * Math.sin(TAU * b), 1.45 - 0.15 * Math.sin(TAU * b), 0, 0, 0.2, 0.2);
+    R.root.position.y = 0.07 * h;
+    legs(R, 0.15 * h, 0.15 * (1 - h), 0.2, 0.2);
+  },
+  jump(R, b) {
+    const f = b % 1, h = Math.sin(Math.PI * f), land = 1 - h;
+    R.root.position.y = 0.55 * h * h;
+    arms(R, 0.4 + 2.2 * h, 0.4 + 2.2 * h, 0, 0, 0.4 * land, 0.4 * land);
+    legs(R, 0.25 * h, 0.25 * h, 0.9 * land * land, 0.9 * land * land);
+    R.torso.scale.set(1 + 0.06 * land * land, 1 - 0.08 * land * land, 1);
+    R.head.rotation.x = -0.15 * h;
+  },
+  robot(R, b) {
+    const k = Math.floor(b * 2) % 8;
+    const poses = [[1.5, 0.2, 0, 0, 1.57, 0], [0.2, 1.5, 0, 0, 0, 1.57], [1.57, 1.57, 0, 0, 1.57, 1.57], [0.3, 0.3, -1.4, -1.4, 0, 0],
+                   [2.6, 0.3, 0, 0, 0, 1.2], [0.3, 2.6, 0, 0, 1.2, 0], [1.57, 1.57, -1.57, -1.57, 0, 0], [0.5, 0.5, 0, 0, 1.6, 1.6]];
+    const p = poses[k];
+    arms(R, p[0], p[1], p[2], p[3], p[4], p[5]);
+    R.head.rotation.y = [0.4, -0.4, 0, 0, 0.4, -0.4, 0, 0][k];
+    R.root.rotation.y = [0, 0, 0.3, 0.3, 0, 0, -0.3, -0.3][k];
+    R.root.position.y = (k % 2) * 0.04;
+    legs(R, 0, 0, 0.15, 0.15);
+  },
+  shuffle(R, b) {
+    const half = Math.floor(b * 2) % 2, f = (b * 2) % 1, h = Math.sin(Math.PI * f);
+    R.root.position.x = 0.22 * Math.sin(Math.PI * b / 2);
+    R.root.position.y = 0.06 * h;
+    legs(R, half ? 0.7 * h : 0, half ? 0 : 0.7 * h, half ? 0.1 : 0.4, half ? 0.4 : 0.1);
+    arms(R, 0.3, 0.3, half ? -0.6 : 0.5, half ? 0.5 : -0.6, 1.4, 1.4);
+    R.root.rotation.y = 0.25 * Math.sin(Math.PI * b);
+  },
+};
+
+if (M === 'bones') { // diagnostic: bone tree + rest world positions of samba/robot
+  const src = P.get('src');
+  const model = src === 'samba' ? await new FBXLoader().loadAsync('/dl/models/samba.fbx') : (await new GLTFLoader().loadAsync('/dl/models/robot.glb')).scene;
+  model.updateMatrixWorld(true);
+  const lines = [], v = new THREE.Vector3();
+  const walk = (o, d) => { if (o.isBone || d < 3) { o.getWorldPosition(v); lines.push(' '.repeat(d) + o.type + ' ' + o.name + ' ' + v.toArray().map(x => x.toFixed(2)).join(',')); } o.children.forEach(c => walk(c, d + 1)); };
+  walk(model, 0);
+  const box = new THREE.Box3().setFromObject(model, true);
+  lines.push('box ' + box.min.toArray().map(x => x.toFixed(2)) + ' / ' + box.max.toArray().map(x => x.toFixed(2)));
+  out.textContent = lines.join('\n');
+  throw 'done';
+}
+
+try {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(FW * SS, FH * SS); renderer.setClearColor(0, 0);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x303040, 1.4));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(2, 4, 3); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffffff, 2.0); rim.position.set(-3, 2.5, -4); scene.add(rim);
+
+  let model, setTime, seconds, seamless = 1, bpm = 120, label;
+  if (M === 'samba' || M === 'robot') {
+    let clip;
+    if (M === 'samba') { model = await new FBXLoader().loadAsync('/dl/models/samba.fbx'); clip = model.animations[0]; }
+    else { const g = await new GLTFLoader().loadAsync('/dl/models/robot.glb'); model = g.scene; clip = g.animations.find(a => a.name === (P.get('clip') || 'Dance')); }
+    model.traverse(o => { if (o.isMesh) { o.material = WHITE; o.frustumCulled = false; } });
+    const mixer = new THREE.AnimationMixer(model); mixer.clipAction(clip).play();
+    const start = +(P.get('start') || 0) * clip.duration, span = +(P.get('span') || 1) * clip.duration;
+    setTime = t => mixer.setTime(start + t * span);
+    seconds = span; label = clip.name;
+    seamless = M === 'samba' ? 0 : 1; bpm = M === 'samba' ? 104 : 120;
+  } else {
+    // m=ext&mod=<name>: a rig module from scene3d/export (copied to tools/dance-render/ext),
+    // exporting build(THREE) -> { root, torso, head, armL, armR, hipL, hipR, armRest }.
+    // Any other m= value is also looked up as an ext module, so cast.ps1 -Char kiko3d works as is.
+    const ext = M === 'ext' ? P.get('mod') : (M !== 'pip' && M !== 'kiko' ? M : null);
+    const R = ext ? (await import('/ext/' + ext + '.js')).build(THREE)
+            : M === 'pip' ? makePip() : makeKiko();
+    model = R.root;
+    const move = MOVES[P.get('move')];
+    const neutral = [];
+    model.traverse(o => neutral.push([o, o.position.clone(), o.rotation.clone(), o.scale.clone()]));
+    setTime = t => { for (const [o, p, r, s] of neutral) { o.position.copy(p); o.rotation.copy(r); o.scale.copy(s); } move(R, t * 4); };
+    seconds = 2; label = P.get('move'); // 4 beats at 120 BPM
+  }
+  scene.add(model);
+
+  const box = new THREE.Box3(), tmp = new THREE.Box3();
+  for (let i = 0; i <= 40; i++) { setTime(i / 40); model.updateMatrixWorld(true); tmp.setFromObject(model, true); box.union(tmp); }
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const camera = new THREE.PerspectiveCamera(28, FW / FH, 0.01, 100000);
+  const half = Math.tan(camera.fov * Math.PI / 360);
+  const dist = (Math.max(size.y * 0.56 / half, size.x * 0.58 / (half * camera.aspect)) + size.z * 0.5) * FIT;
+  camera.position.set(center.x + dist * 0.18, center.y + size.y * 0.08, center.z + dist);
+  camera.lookAt(center);
+
+  const c2 = document.createElement('canvas'); c2.width = FW; c2.height = FH;
+  const g2 = c2.getContext('2d', { willReadFrequently: true });
+  const data = new Uint8Array(FW * FH * N);
+  for (let f = 0; f < N; f++) {
+    setTime(f / N);
+    renderer.render(scene, camera);
+    g2.clearRect(0, 0, FW, FH); g2.drawImage(renderer.domElement, 0, 0, FW, FH);
+    const d = g2.getImageData(0, 0, FW, FH).data;
+    for (let i = 0; i < FW * FH; i++) {
+      const a = d[i * 4 + 3] / 255, lum = 0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2];
+      data[f * FW * FH + i] = Math.round(Math.min(255, a * (60 + 0.8 * lum)));
+    }
+  }
+  let bin = '';
+  for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode.apply(null, data.subarray(i, i + 0x8000));
+  out.textContent = JSON.stringify({ w: FW, h: FH, frames: N, seconds, seamless, bpm, label, data: btoa(bin) });
+} catch (e) {
+  out.textContent = 'ERROR ' + (e && e.stack || e);
+}
+</script>
+</body>
+</html>
