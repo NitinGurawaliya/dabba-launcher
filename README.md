@@ -3,7 +3,7 @@
 <p align="center"><b>Your cheap Android TV is a dabba. This makes it a nice one.</b><br>
 A fast home screen, a remote in your phone's browser, and a little guy who dances when you play music.</p>
 
-<p align="center"><img src="docs/screenshots/theme-holo.jpg" alt="Dabba Launcher, Holo Ring theme" width="820"></p>
+<p align="center"><img src="docs/screenshots/theme-glass.jpg" alt="Dabba Launcher, Liquid Glass theme" width="820"></p>
 
 ---
 
