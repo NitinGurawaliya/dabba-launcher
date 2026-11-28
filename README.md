@@ -76,8 +76,8 @@ times → Developer options*. You also need a computer on the same Wi-Fi, but on
 including finding the TV:
 
 ```
-/plugin marketplace add NitinGurawaliya/tv-launcher
-/plugin install tv-launcher@tv-launcher
+/plugin marketplace add NitinGurawaliya/dabba-launcher
+/plugin install dabba-launcher@dabba-launcher
 ```
 
 Then just say *"set up Dabba Launcher on my TV"*.
@@ -85,7 +85,7 @@ Then just say *"set up Dabba Launcher on my TV"*.
 **On Windows, by script:**
 
 ```powershell
-git clone https://github.com/NitinGurawaliya/tv-launcher.git; cd tv-launcher
+git clone https://github.com/NitinGurawaliya/dabba-launcher.git; cd dabba-launcher
 .\setup-build-tools.ps1 -AdbOnly     # grabs adb (~7 MB) into tools\
 .\install.ps1 -Ip 192.168.1.50       # your TV's IP
 ```

@@ -1,10 +1,10 @@
 {
-  "name": "tv-launcher",
+  "name": "dabba-launcher",
   "owner": { "name": "NitinGurawaliya" },
   "description": "Dabba Launcher: a fast Android TV home screen with a phone remote, and a Claude Code skill that sets it up.",
   "plugins": [
     {
-      "name": "tv-launcher",
+      "name": "dabba-launcher",
       "source": "./",
       "description": "Set up Dabba Launcher on an Android TV: a fast home screen with a phone-browser remote, themes, a sleep button and party mode."
     }

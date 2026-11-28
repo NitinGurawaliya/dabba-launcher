@@ -1,10 +1,10 @@
 {
-  "name": "tv-launcher",
+  "name": "dabba-launcher",
   "version": "4.3.0",
   "description": "Set up Dabba Launcher on an Android TV: a fast home screen with a phone-browser remote, 6 themes, a sleep button and a dancing party mode.",
   "author": { "name": "NitinGurawaliya" },
-  "homepage": "https://github.com/NitinGurawaliya/tv-launcher",
-  "repository": "https://github.com/NitinGurawaliya/tv-launcher",
+  "homepage": "https://github.com/NitinGurawaliya/dabba-launcher",
+  "repository": "https://github.com/NitinGurawaliya/dabba-launcher",
   "license": "MIT",
   "keywords": ["android-tv", "launcher", "adb", "remote"]
 }
